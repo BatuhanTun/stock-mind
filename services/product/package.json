@@ -1,0 +1,24 @@
+{
+  "name": "@rps/product",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "nodemon main.local.ts",
+    "backfill:catalog": "ts-node backfill-catalog.ts",
+    "build": "esbuild main.ts --bundle --platform=node --target=node18 --outfile=dist/index.js",
+    "type:check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.988.0",
+    "@aws-sdk/client-s3": "^3.988.0",
+    "@aws-sdk/lib-dynamodb": "^3.988.0",
+    "@vendia/serverless-express": "^4.12.6",
+    "ajv": "^8.17.1",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "nodemon": "^3.1.14",
+    "ts-node": "^10.9.2"
+  }
+}

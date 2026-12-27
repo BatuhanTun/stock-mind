@@ -1,0 +1,13 @@
+{
+  "name": "@stock-mind/api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "type:check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "3.992.0",
+    "@vendia/serverless-express": "^4.12.6",
+    "express": "^5.2.1"
+  }
+}

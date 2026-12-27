@@ -1,0 +1,14 @@
+dist
+coverage
+.esbuild
+.serverless
+.venv
+node_modules
+package-lock.json
+tsconfig.base.json
+.terraform
+app/build
+app/.*
+/services/email/templates/*
+*.handlebars
+/exam/rtp-recorder/*
