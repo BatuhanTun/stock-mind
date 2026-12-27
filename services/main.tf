@@ -164,8 +164,13 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "product_images" {
 }
 
 resource "aws_secretsmanager_secret" "jwt" {
-  name        = "${var.name_prefix}/jwt"
+  name_prefix = "${var.name_prefix}/jwt/signing-"
   description = "Signing key shared by the StockMind API routers."
+
+  lifecycle {
+    # Keep existing signing keys when upgrading from the fixed secret name.
+    ignore_changes = [name, name_prefix]
+  }
 }
 
 ephemeral "aws_secretsmanager_random_password" "jwt" {
