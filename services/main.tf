@@ -39,6 +39,11 @@ resource "aws_dynamodb_table" "users" {
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "id"
 
+  on_demand_throughput {
+    max_read_request_units  = 10
+    max_write_request_units = 5
+  }
+
   attribute {
     name = "id"
     type = "S"
@@ -74,6 +79,11 @@ resource "aws_dynamodb_table" "products" {
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "id"
 
+  on_demand_throughput {
+    max_read_request_units  = 10
+    max_write_request_units = 5
+  }
+
   attribute {
     name = "id"
     type = "S"
@@ -86,6 +96,11 @@ resource "aws_dynamodb_table" "products" {
 
   global_secondary_index {
     name = "ProductsByCatalog"
+
+    on_demand_throughput {
+      max_read_request_units  = 10
+      max_write_request_units = 5
+    }
 
     key_schema {
       attribute_name = "catalogPk"
@@ -109,6 +124,11 @@ resource "aws_dynamodb_table" "refresh_sessions" {
   name         = "${var.name_prefix}-refresh-sessions"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "id"
+
+  on_demand_throughput {
+    max_read_request_units  = 10
+    max_write_request_units = 5
+  }
 
   attribute {
     name = "id"
@@ -284,6 +304,11 @@ resource "aws_apigatewayv2_stage" "api" {
   api_id      = aws_apigatewayv2_api.api.id
   name        = "$default"
   auto_deploy = true
+
+  default_route_settings {
+    throttling_rate_limit  = 10
+    throttling_burst_limit = 20
+  }
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.gateway.arn

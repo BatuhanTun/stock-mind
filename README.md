@@ -56,6 +56,31 @@ For local development, the user service runs on port `3000` and the product serv
 
 The root [main.tf](main.tf) configures AWS in `eu-west-1` and connects the [services](services/main.tf) and [web](web/main.tf) modules. An HTTP API Gateway routes requests to one Node.js Lambda for both services. CloudFront serves the React build from a private S3 bucket and proxies `/api/*` to API Gateway on the same hostname.
 
+### GitHub Actions
+
+The [Deploy workflow](.github/workflows/deploy.yml) is triggered manually from **Actions → Deploy → Run workflow**. Select the branch and enter the environment name (default `dev`). The workflow builds the API and web artifacts, assumes an AWS IAM role using GitHub OIDC, initializes Terraform, and applies the saved plan.
+
+Configure the following secrets in the repository or in the matching GitHub environment:
+
+| Secret | Purpose |
+| --- | --- |
+| `AWS_ROLE_ARN` | Required IAM role ARN for deployment |
+| `BUDGET_ALERT_EMAIL` | Required email address for AWS budget notifications |
+| `BOOTSTRAP_EMAIL` | Optional initial user email |
+| `BOOTSTRAP_PASSWORD` | Optional initial user password (required if email is set) |
+
+The IAM role must trust GitHub's OIDC provider for the repository and target environment (`repo:OWNER/REPOSITORY:environment:ENVIRONMENT`) and have permissions to manage the Terraform resources, AWS Budgets, state bucket and lock objects.
+
+The initialization script checks for `stock-mind-ACCOUNT_ID-eu-west-1-tfstate` and creates it if missing. It enables versioning and blocks public access. Terraform stores state at `ENVIRONMENT/terraform.tfstate` and uses S3 lock files to prevent concurrent state updates.
+
+### Cost protection
+
+Terraform creates a monthly USD 5 AWS cost budget covering the entire target account. It emails the configured address when actual costs exceed USD 4 or USD 5, and when forecasted monthly costs exceed USD 5 once forecasting data is available. Each deployed environment creates its own account-wide budget, so deploying multiple environments into the same account may generate duplicate alerts.
+
+API Gateway throttles requests at a sustained target of 10 requests per second with a burst of 20. Each DynamoDB table and the product catalog index targets a maximum of 10 read and 5 write request units per second. Higher traffic may receive throttling errors. These settings reduce excessive usage, but AWS throttling is best-effort, and charges can continue even when requests are throttled. AWS Budgets uses delayed billing information, so the USD 5 budget does not guarantee a hard spending cap. See [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html).
+
+### Local deployment
+
 From the repository root, use Node.js 24, Bash, and `zip` to prepare the deployment artifacts:
 
 ```sh
@@ -66,17 +91,20 @@ npm run build:deploy
 Then use Terraform 1.11 or later with AWS credentials for the target account:
 
 ```sh
+export TF_VAR_budget_alert_email=your-email@example.com
 npm run deploy:validate
 npm run deploy:plan
 terraform apply deploy.tfplan
 terraform output -raw web_url
 ```
 
-The `deploy:validate` script initializes the Terraform modules and providers and validates the configuration. The `deploy:plan` script runs the same validation before creating `deploy.tfplan`. Review the plan before applying it.
+The `deploy:validate` script prepares the same S3 backend used by GitHub Actions, initializes Terraform and validates the configuration. The `deploy:plan` script runs the same validation before creating `deploy.tfplan`. Review the plan before applying it.
 
 If you use a named AWS CLI profile, set `AWS_PROFILE` to the target profile before planning and applying. For an IAM Identity Center profile, sign in with `aws sso login --profile <profile>` first.
 
-The build produces `.artifacts/api.zip` and `.artifacts/web/`. Keep both for the plan and apply. Terraform uploads the Lambda package and publishes the web files as S3 objects. Rebuild the artifacts before planning a code update. The default environment is `dev`. For another environment, run `npm run deploy:plan -- -var='environment=prod'` and use a separate Terraform state. The stack creates new, environment-prefixed DynamoDB tables and S3 buckets.
+The build produces `.artifacts/api.zip` and `.artifacts/web/`. Keep both for the plan and apply. Terraform uploads the Lambda package and publishes the web files as S3 objects. Rebuild the artifacts before planning a code update. The default environment is `dev`. Set `TF_VAR_environment=prod` (for example, with `export TF_VAR_environment=prod`) before initializing, planning and applying to another environment. This selects both the state key and resource names. When switching between existing remote environments in the same checkout, run `bash scripts/init-deploy.sh -reconfigure -input=false` after setting the environment.
+
+If the stack was previously deployed using local Terraform state, migrate that state before the first GitHub deployment. From the original checkout with the local state and the correct AWS account and `TF_VAR_environment`, run `bash scripts/init-deploy.sh -migrate-state` and confirm the migration. Verify the existing resources with `terraform state list` before deploying through GitHub Actions.
 
 To create the first login as part of `terraform apply`, set the initial email and enter the password at the hidden prompt before planning and applying:
 

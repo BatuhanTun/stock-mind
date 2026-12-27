@@ -11,7 +11,7 @@
     "dev:web": "npm run dev -w @stock-mind/web",
     "build:web": "npm run build -w @stock-mind/web",
     "build:deploy": "bash scripts/build-deploy.sh",
-    "deploy:validate": "terraform init -input=false && terraform validate",
+    "deploy:validate": "bash scripts/init-deploy.sh -input=false && terraform validate",
     "deploy:plan": "npm run deploy:validate && terraform plan -out=deploy.tfplan",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

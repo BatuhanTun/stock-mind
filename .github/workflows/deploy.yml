@@ -1,0 +1,73 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment environment
+        required: true
+        type: string
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: stock-mind-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      AWS_REGION: eu-west-1
+      TF_IN_AUTOMATION: 'true'
+      TF_VAR_environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '~1.11.0'
+          terraform_wrapper: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build deployment artifacts
+        run: npm run build:deploy
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check S3 state bucket and initialize Terraform
+        run: bash scripts/init-deploy.sh -input=false
+
+      - name: Validate Terraform
+        run: terraform validate
+
+      - name: Deploy
+        env:
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+          TF_VAR_bootstrap_email: ${{ secrets.BOOTSTRAP_EMAIL }}
+          TF_VAR_bootstrap_password: ${{ secrets.BOOTSTRAP_PASSWORD }}
+        run: |
+          terraform plan -input=false -lock-timeout=5m -out=deploy.tfplan
+          terraform apply -input=false -lock-timeout=5m deploy.tfplan
+
+      - name: Print deployment outputs
+        run: terraform output

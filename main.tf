@@ -1,6 +1,12 @@
 terraform {
   required_version = ">= 1.11, < 2.0"
 
+  backend "s3" {
+    region       = "eu-west-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -52,6 +58,55 @@ variable "bootstrap_password" {
   default     = null
   sensitive   = true
   ephemeral   = true
+
+  validation {
+    condition     = (var.bootstrap_email != null && var.bootstrap_email != "") == (var.bootstrap_password != null && var.bootstrap_password != "")
+    error_message = "Set both bootstrap email and password or leave both empty."
+  }
+}
+
+variable "budget_alert_email" {
+  type        = string
+  description = "Email address receiving AWS monthly budget notifications."
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", var.budget_alert_email))
+    error_message = "Set a valid billing notification email address."
+  }
+}
+
+resource "aws_budgets_budget" "monthly" {
+  name         = "${local.name_prefix}-monthly-cost"
+  account_id   = data.aws_caller_identity.current.account_id
+  budget_type  = "COST"
+  limit_amount = "5"
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
 }
 
 module "services" {
@@ -61,7 +116,7 @@ module "services" {
   bucket_prefix      = local.bucket_prefix
   aws_region         = local.aws_region
   lambda_zip         = abspath("${path.module}/.artifacts/api.zip")
-  bootstrap_email    = var.bootstrap_email
+  bootstrap_email    = var.bootstrap_email == "" ? null : var.bootstrap_email
   bootstrap_password = var.bootstrap_password
 }
 
