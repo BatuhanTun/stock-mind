@@ -1,4 +1,6 @@
 {
+  "session.refreshError": "Could not refresh your session.",
+  "session.retry": "Try again",
   "app.title": "Sign in | StockMind",
   "language.label": "Language selection",
   "navigation.home": "StockMind home page",

@@ -1,4 +1,6 @@
 {
+  "session.refreshError": "Oturumunuz yenilenemedi.",
+  "session.retry": "Tekrar dene",
   "app.title": "Giriş yap | StockMind",
   "language.label": "Dil seçimi",
   "navigation.home": "StockMind ana sayfa",
